@@ -342,11 +342,11 @@ data class OneiosImageChoice(
     val downloadBytes: Long,
     val roomBytes: Long,
 ) {
-    /** The Apple build whose kexts this set's kernel.kc is prelinked with ([kernelBuildOf]): 24A446 for the A56's 20F66. */
+    /** The Apple build whose kexts this set's kernel.kc is prelinked with ([kernelBuildOf]): 24A446 for 20F66. */
     val kernelBuild: String get() = kernelBuildOf(build)
 
     /**
-     * The profile has no kernelcache member (the A56's iOS 16.5 one): the set's kernel.kc is OneiOS's XNU prelinked
+     * The iOS 16.5 profile has no kernelcache member: the set's kernel.kc is OneiOS's XNU prelinked
      * with the iPhone18,2 24A446 kexts, so `make-image` needs Apple's 24A446 kernelcache in `kb/kernelcache.macho`
      * first (it refuses `usage`, "no kernelcache member to decode, and no kernelcache given", without it). That is
      * the one Update the kernel fetches ([OneiosTool.kernelcacheFetchRequest] with [OneiosTool.IPSW_PROFILE]). iOS
@@ -359,7 +359,7 @@ data class OneiosImageChoice(
 
     /**
      * The tool's own defaults make this set (`xnu` = `runtime.json`'s `kernel.path`, `kb` = `<stage>/kb`): iOS 27.0.1
-     * and the A56's 16.5 (both the 24A446 kexts). iOS 27.2.1 names its kernel and its `kb-24B156` in the request.
+     * and iOS 16.5 (both the 24A446 kexts). iOS 27.2.1 names its kernel and its `kb-24B156` in the request.
      */
     val usesDefaultKernel: Boolean get() = kernelBuild == IOS_27.build
 
@@ -370,7 +370,7 @@ data class OneiosImageChoice(
     val label: String get() = NOTES[build]?.let { "$title, $it" } ?: title
 
     companion object {
-        /** iOS 27.0.1 (24A446), iPhone18,2: every phone but the A56, exactly as before ([OneiosTool.IPSW_PROFILE]). */
+        /** iOS 27.0.1 (24A446), iPhone18,2 ([OneiosTool.IPSW_PROFILE]). */
         val IOS_27 = OneiosImageChoice(
             OneiosTool.IPSW_PROFILE, "27.0.1", "24A446", OneiosTool.MAKE_IMAGE_DOWNLOAD_BYTES, OneiosTool.MAKE_IMAGE_ROOM_BYTES,
         )
@@ -388,10 +388,10 @@ data class OneiosImageChoice(
         )
 
         /**
-         * iOS 16.5 (20F66) from Apple's iPhone X IPSW, for the Galaxy A56 (OneiOS issue 73; the runtime's
+         * iOS 16.5 (20F66) from Apple's iPhone X IPSW, for the Galaxy A56 and A57 (the runtime's
          * `lib/profiles/ios-16.5-a56.toml`): its 11 members are 5,825,842,914 bytes, its `need_gib` is 20 (the
          * members and the OS image's raw APFS image), and with the seed's tree and tar, kernel.kc and the hash lists
-         * the peak is about 24 GiB. Untested on an A56.
+         * the peak is about 24 GiB.
          */
         val IOS_16_5_A56 = OneiosImageChoice(
             "runtime/lib/profiles/ios-16.5-a56.toml", "16.5", "20F66", 5_825_842_914L, 24L shl 30,
@@ -414,13 +414,14 @@ data class OneiosImageChoice(
         val IOS_27_BUILDS: List<OneiosImageChoice> = listOf(IOS_27, IOS_27_2)
 
         /**
-         * What Make iOS image offers on a phone, the recommended one first: the Galaxy A56 only iOS 16.5; every other
-         * phone (or none known) iOS 27.0.1 (24A446), tested, then iOS 27.2.1 (24B156), not booted yet.
+         * Make iOS image offers iOS 16.5 on the Galaxy A56 and A57. Other profiles get the iOS 27 builds in order.
          */
-        fun choicesOf(profile: PhoneProfile?): List<OneiosImageChoice> =
-            if (profile?.id == Profiles.ID_A56) listOf(IOS_16_5_A56) else IOS_27_BUILDS
+        fun choicesOf(profile: PhoneProfile?): List<OneiosImageChoice> = when (profile?.id) {
+            Profiles.ID_A56, Profiles.ID_A57 -> listOf(IOS_16_5_A56)
+            else -> IOS_27_BUILDS
+        }
 
-        /** The phone's recommended choice ([choicesOf]'s first): iOS 16.5 on the A56, iOS 27.0.1 everywhere else, as before. */
+        /** The phone's recommended choice, first in [choicesOf]. */
         fun of(profile: PhoneProfile?): OneiosImageChoice = choicesOf(profile).first()
 
         /** The phone's choice of [build] (the user's pick); the recommended one when it offers no such build. */
@@ -429,7 +430,7 @@ data class OneiosImageChoice(
 
         /**
          * The Apple build whose kexts a staged image set's kernel.kc is prelinked with: the image's own build, except
-         * the A56's iOS 16.5 (20F66), whose kernel.kc is OneiOS's XNU with the iPhone18,2 24A446 kexts
+         * iOS 16.5 (20F66), whose kernel.kc is OneiOS's XNU with the iPhone18,2 24A446 kexts
          * (`ios-16.5-a56.toml`; [needsKernelcache]). Update the kernel compares this, not the image's build, with the
          * prelink inputs' build: on the A56 it refused "the staged image set is 20F66" (OneiOS issue 73, 2026-11-24).
          */

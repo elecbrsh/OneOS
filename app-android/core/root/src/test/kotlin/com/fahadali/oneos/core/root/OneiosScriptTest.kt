@@ -1808,44 +1808,53 @@ class OneiosScriptTest {
             }
             assertTrue(sh, warned(sh, "SM-A566B", device = "a56x", soc = "s5e8865"))
             assertTrue(sh, warned(sh, "SM-A566B", device = "a57x", soc = "s5e8855"))
-            assertFalse(sh, output(sh, "SM-A576B", "a57x", "s5e8865").contains("Galaxy A56 path"))
+            val a57Warning = "WARNING: Galaxy A57 (s5e8865): the image for this port is iOS 16.5 (20F66)."
+            val a57 = output(sh, "SM-A576B", "a57x", "s5e8865")
+            assertTrue(a57, a57.contains(a57Warning))
+            assertTrue(a57, a57.contains("use a OneiOS runtime with the galaxy-a57 host row"))
+            assertTrue(a57, a57.contains("in-place return to One UI still need a device test"))
+            assertFalse(a57, a57.contains("Galaxy A56 path"))
+            assertFalse(sh, output(sh, "SM-A576B", "a56x", "s5e8865").contains(a57Warning))
+            assertFalse(sh, output(sh, "SM-A576B", "a57x", "s5e8855").contains(a57Warning))
             assertFalse(sh, output(sh, "SM-S928B", "e3q", "SM8650").contains("A56"))
         }
     }
 
     /**
-     * On the Galaxy A56 a staged image that is not iOS 16.5 (20F66) is warned, never refused (the owner's 2026-11-16
-     * rule): iOS 27 has no GPU path there. The check runs as written in the script, after the stage checks (which
-     * read I_BUILD); on the S24 Ultra (A56=0) it prints nothing, whatever the image.
+     * The A56 and A57 warn about a different staged image after stage_checks has read I_BUILD.
      */
     @Test
-    fun theA56WarnsAnImageThatIsNotIos165() {
+    fun theA56AndA57WarnAboutAnotherImage() {
         val lines = switchScript.readLines()
         val stage = lines.indexOf("stage_checks")
         assertTrue(lines[stage - 1].startsWith("# The stage first"))
-        val from = lines.indexOfFirst { it == "if [ \"\$A56\" = 1 ] && [ \"\$I_BUILD\" != 20F66 ]; then" }
-        val to = (from until lines.size).first { lines[it] == "fi" }
-        assertTrue("$stage $from", stage > 0 && from > stage && to > from)
-        // Nothing but echo lines inside: a warning, no refuse, no exit.
-        val body = lines.subList(from + 1, to)
-        assertTrue(body.toString(), body.all { it.trimStart().startsWith("echo \"WARNING: ") })
-        val check = lines.subList(from, to + 1).joinToString("\n")
-        fun output(sh: String, a56: String, build: String): String {
+        fun output(sh: String, check: String, flag: String, matches: String, build: String): String {
             val pb = ProcessBuilder(sh, "-c", "$check\necho done").redirectErrorStream(true)
-            pb.environment().putAll(mapOf("A56" to a56, "I_BUILD" to build, "I_VERSION" to if (build == "20F66") "16.5" else "27.0.1"))
+            pb.environment().putAll(mapOf(flag to matches, "I_BUILD" to build, "I_VERSION" to if (build == "20F66") "16.5" else "27.0.1"))
             val p = pb.start()
             val out = p.inputStream.readBytes().toString(Charsets.UTF_8)
             assertTrue(p.waitFor(30, TimeUnit.SECONDS))
             assertEquals(out, 0, p.exitValue())
             return out
         }
-        for (sh in shells) {
-            val warned = output(sh, "1", "24A446")
-            assertTrue(warned, warned.contains("WARNING: the staged image is iOS 27.0.1 (24A446), not iOS 16.5 (20F66): iOS 27 has no GPU"))
-            assertTrue(warned, warned.endsWith("done\n"))
-            assertEquals(sh, "done\n", output(sh, "1", "20F66"))
-            assertEquals(sh, "done\n", output(sh, "0", "24A446"))
-            assertEquals(sh, "done\n", output(sh, "0", "20F66"))
+        for ((flag, warning) in listOf(
+            "A56" to "WARNING: the staged image is iOS 27.0.1 (24A446), not iOS 16.5 (20F66): iOS 27 has no GPU",
+            "A57" to "WARNING: this Galaxy A57 has iOS 27.0.1 (24A446) staged. Make iOS image prepares iOS 16.5 (20F66)",
+        )) {
+            val from = lines.indexOf("if [ \"\$$flag\" = 1 ] && [ \"\$I_BUILD\" != 20F66 ]; then")
+            assertTrue("$stage $from", stage > 0 && from > stage)
+            val to = (from until lines.size).first { lines[it] == "fi" }
+            val body = lines.subList(from + 1, to)
+            assertTrue(body.toString(), body.all { it.trimStart().startsWith("echo \"WARNING: ") })
+            val check = lines.subList(from, to + 1).joinToString("\n")
+            for (sh in shells) {
+                val warned = output(sh, check, flag, "1", "24A446")
+                assertTrue(warned, warned.contains(warning))
+                assertTrue(warned, warned.endsWith("done\n"))
+                assertEquals(sh, "done\n", output(sh, check, flag, "1", "20F66"))
+                assertEquals(sh, "done\n", output(sh, check, flag, "0", "24A446"))
+                assertEquals(sh, "done\n", output(sh, check, flag, "0", "20F66"))
+            }
         }
     }
 

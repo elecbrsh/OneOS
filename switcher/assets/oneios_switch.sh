@@ -1637,6 +1637,7 @@ case "$P_MODEL" in SM-S928*) ;; *) S24U=1 ;; esac
 A56=0
 case "$P_MODEL" in SM-A566*) A56=1 ;; esac
 [ "$P_DEVICE" = a56x ] && [ "$P_SOC" = s5e8855 ] || A56=0
+A57=0
 if [ "$A56" = 1 ]; then
     echo "Galaxy A56 path: this phone is ${P_MODEL} (a56x, s5e8855): iOS 16.5 (20F66), OneiOS's galaxy-a56 host row."
     echo "WARNING: this path has not run on a Galaxy A56 yet (untested). iOS 16.5 reached the lock screen there"
@@ -1647,7 +1648,7 @@ elif [ "$S24U" = 1 ]; then
     echo "WARNING: the SM-S928 models). This phone is ${P_MODEL:-unknown} (${P_DEVICE:-?}, ${P_SOC:-?}): on it the"
     echo "WARNING: code may be unstable, miss pieces, or not come back to One UI. Samsung devices are the"
     echo "WARNING: ones it is written for. Going on because you asked it to."
-    # What is known of a phone another fork measured (OneiOS docs/s26.md).
+    # Device-specific notes (OneiOS docs/s26.md and docs/a57.md).
     case "$P_MODEL:$P_DEVICE:$P_SOC" in
         SM-S948*:*|*:m3q:*)
             echo "WARNING: Galaxy S26 Ultra (SM8850): iOS ran there only in another fork's root-only test, never"
@@ -1666,6 +1667,12 @@ elif [ "$S24U" = 1 ]; then
             echo "WARNING: Galaxy S25 family (SM8750): using OneiOS's $S25_ROW host row; this switch, the watchdog"
             echo "WARNING: hand-off and the return to One UI in place are not verified on this phone here."
             echo "WARNING: A return that fails restarts the phone into One UI." ;;
+        SM-A576*:a57x:s5e8865)
+            A57=1
+            echo "WARNING: Galaxy A57 (s5e8865): the image for this port is iOS 16.5 (20F66)."
+            echo "WARNING: use a OneiOS runtime with the galaxy-a57 host row."
+            echo "WARNING: iOS startup, Xclipse graphics and the in-place return to One UI still need a device test."
+            echo "WARNING: A return that fails restarts the phone into One UI." ;;
     esac
 fi
 
@@ -1677,6 +1684,9 @@ stage_checks
 if [ "$A56" = 1 ] && [ "$I_BUILD" != 20F66 ]; then
     echo "WARNING: the staged image is iOS ${I_VERSION:-?} (${I_BUILD:-?}), not iOS 16.5 (20F66): iOS 27 has no GPU"
     echo "WARNING: path on the Galaxy A56, so it may not draw. Make iOS image on this phone makes iOS 16.5."
+fi
+if [ "$A57" = 1 ] && [ "$I_BUILD" != 20F66 ]; then
+    echo "WARNING: this Galaxy A57 has iOS ${I_VERSION:-?} (${I_BUILD:-?}) staged. Make iOS image prepares iOS 16.5 (20F66) for this phone."
 fi
 
 # Root tools: the root manager's own busybox and resetprop, as oneos_switch.sh.

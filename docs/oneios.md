@@ -134,7 +134,7 @@ Both are a zstd-compressed tar with a manifest at the top: `runtime.json` or `ma
 
 `OneiosSystem.testedOn` (`core/model/.../Oneios.kt`, `TESTED_PROFILE_IDS`) is true for one profile, `s-ultra-8650`
 (SM-S928, e3q, SM8650), and `oneios_switch.sh` checks the same three properties itself before anything else
-(`OneiosSystem.offeredOn` is true for it, for the Galaxy S25 Ultra, S25+, S25, S26 Ultra and S26, and for the Galaxy A56: below). That is every S24
+(`OneiosSystem.offeredOn` is true for it, for the Galaxy S25 Ultra, S25+, S25, S26 Ultra and S26, and for the Galaxy A56 and A57). That is every S24
 Ultra model number, with the same card, gate and switch as the owner's SM-S928B: the US SM-S928U and U1, the
 Canadian SM-S928W (its stock firmware carries the US bootloader `S928USQU...` and vendor model `SM-S928U`, which the
 custom-ROM rule takes since 0.4.89), the Korean SM-S928N and the Chinese SM-S9280 (host-tested: `OneiosTest`,
@@ -183,6 +183,19 @@ session on the SC-51G (Home Screen, Adreno 840 3D, `1080x2340@120`, the return i
 was run here (`OneiosTest.theGalaxyS26IsOfferedAndWarnedWithItsNote`,
 `OneiosScriptTest.theSwitchTakesEveryS24UltraModelAsTheTestedPhone`).
 
+### The Galaxy A57 (iOS 16.5, experimental)
+
+The stock Galaxy A57 profile (`SM-A576`, `a57x`, `s5e8865`) offers the iOS card. Make iOS image uses the Galaxy A56's
+iPhone X userland profile for iOS 16.5 (`20F66`) and prelinks the hosted kernel with Apple's 24A446 kernelcache.
+The app requires the acknowledgement for an untested phone and offers the hosted session. It warns if a different
+image is staged. Import a runtime with the `galaxy-a57` host row using **Use a runtime file I have**.
+
+The SM-A576B probe reported a 1080×2340 panel with a 120 Hz mode, `sec_touchscreen`, and Xclipse 550 on `sgpu`.
+[OneiOS A57 port record](https://github.com/elecbrsh/OneiOS/blob/feat/galaxy-a57/docs/a57.md)
+
+The switch discovers both volume keys through `getevent`. The first A57 session reached SpringBoard and the
+volume-key chord restored One UI in place. A stable home screen and Xclipse rendering still need a device test.
+
 ### The Galaxy A56 (iOS 16.5, untested)
 
 The Galaxy A56 (SM-A566, a56x, s5e8855; profile `a56`; OneiOS issue 73) is **offered but not tested**:
@@ -215,8 +228,8 @@ the stage checks, on an A56 whose staged image is not 20F66, a warning that iOS 
 neither refuses (the owner's 2026-11-16 rule). `oneios_return.sh`, `oneios_root.sh` and `oneos_root.sh` have no
 S24-only check that would stop an A56.
 
-**Tested** (host): `OneiosTest.theGalaxyS24UltraAndTheA56AreOfferedOnlyTheS24UltraIsTested`,
-`theA56IsOfferedAndWarnedWithItsNote`, `theA56MakesIos165AndEveryOtherPhoneIos27`; `OneiosPlainTest`;
+**Tested** (host): the profile availability checks in `OneiosTest`,
+`theA56IsOfferedAndWarnedWithItsNote`, `theA56AndA57MakeIos165AndOtherProfilesMakeIos27`; `OneiosPlainTest`;
 `OneiosFlowTest.thePhoneRowNamesAnOfferedPhoneThatIsNotTheTestedOne`; `OneiosMakeImageTest` (the kernelcache steps
 before `make-image` when it is not cached, none when it is, a decode that is not the pin, a lost network, root's
 `kbcache` refusal, a Stop; the S24 Ultra's choice sends today's requests); `OneiosScriptTest` (the A56's device
@@ -265,9 +278,8 @@ Android guests' tables, pins or tests know it.
 
 ### iOS 27.2.1 (24B156): a second build to choose (new, not booted yet)
 
-**Make iOS image offers two iOS 27 builds** (the owner, 2026-11-25) on every phone it offers iOS 27 on (the S24 Ultra
-and every other profile but the Galaxy A56, which stays iOS 16.5 only; `OneiosSystem.PROFILE_IDS`: the S24 Ultra, the
-S25 Ultra, S25+, S25, S26 Ultra, the S26's three profiles and the A56): **"iOS 27.0.1 (24A446), tested"**, first and recommended, and **"iOS
+**Make iOS image offers two iOS 27 builds** on the S24 Ultra, S25 family, S26 Ultra and the S26's three profiles.
+The Galaxy A56 and A57 offer iOS 16.5. The iOS 27 choices are **"iOS 27.0.1 (24A446), tested"**, first and recommended, and **"iOS
 27.2.1 (24B156), new: not booted yet"**, the build Apple signs now. `OneiosImageChoice.choicesOf(profile)`
 (`core/model/.../OneiosTool.kt`) lists them; `IOS_27_2` is the runtime's `lib/profiles/ios-27.2.1-iPhone18-2.toml`
 (OneiOS's `profiles/ios-27.2.1-iPhone18,2.toml`, on OneiOS branch `ios272/base` until it merges), 11,718,249,424
@@ -579,8 +591,7 @@ preflight's order on the script's text).
 
 ### 1. Choose a system (pick)
 
-The iOS card, last in the carousel, marked Experimental, on every phone (warned off the S24 Ultra: "Scope"
-above). Its
+The iOS card appears last in the carousel on the profiles listed under Scope, marked Experimental. Its
 button reads as an Android card's: **Set up** while root has reported no runtime or no image set, **Show
 progress** while a download or an import runs, else **Open**; all three open iOS 27's page (since 2026-11-25: its
 checklist is the setup). Before the app has asked root anything in this run it says Open.
@@ -645,8 +656,8 @@ tiles, before One UI closes (OneiOS's `oneos/interface.md` section 6, "Getting b
 
 Two boxes, both every time: "I have read how to get back to One UI: Volume Up + Volume Down, both for 3 seconds"
 and the experimental tick. **Switch to iOS 27** is on only with both. On a phone that is not
-the Galaxy S24 Ultra (the A56 included: `OneiosJob.tested`) a third box, the not-this-phone tick, with the phone's
-note when it has one (`OneiosJob.notThisPhoneNote`: the S25s', the S26s', the A56's); **Switch** needs it too. The
+the Galaxy S24 Ultra a third box, the not-this-phone tick, with the phone's note when it has one
+(`OneiosJob.notThisPhoneNote`), including the A56 and A57. **Switch** needs it too. The
 experimental tick is what root's `switch` gets (`switch <versionCode> 1`), as before; the other box only gates the button.
 
 On the Galaxy S24 Ultra and the Galaxy S26 Ultra (`OneiosSystem.TAKEOVER_PROFILE_IDS`) one more box, unticked every time and
@@ -776,8 +787,9 @@ stays as the fallback; a half-updated set never activates):
   below uses that build's files instead: `assets/kb-24B156/` into `kb-24B156/`, the 27.2.1 profile's kernelcache, the
   runtime's `kernels[]` 24B156 kernel ("iOS 27.2.1 (24B156)" above). One `tool work` session sends, in this order:
 
-  1. root's `kbinput` for each of the 12 pairing files (each checked against `kb.json` by the app first, then by
-     root as it writes it);
+  1. root's `kbinput` for each of the nine pairing files (each checked against `kb.json` by the app first, then by
+     root as it writes it). The Git attributes require LF for JSON and TOML in every `assets/kb*` directory so
+     a Windows checkout preserves the bytes covered by the SHA-256 pins;
   2. unless `kb/kernelcache.macho` is already the pinned one (root's `status`, the line `kb <sha256> <n>`):
      `fetch` with `profile` `<stage>/runtime/lib/profiles/ios-27.0.1-iPhone18-2.toml`, `indir`
      `<stage>/make-kernel/inputs`, `only` `["kernelcache"]` and `resume` (the profile's member

@@ -62,7 +62,8 @@ object OneiosSystem {
      * (SM-A566, a56x, s5e8855; OneiOS issue 73), which makes and starts iOS 16.5 (20F66), not iOS 27
      * ([OneiosImageChoice.of]). Since OneiOS issue 100 also the Galaxy S25 Ultra (SM-S938, pa3q), S25+ (SM-S936, pa2q),
      * S25 (SM-S931, pa1q; all SM8750) and S26 Ultra (SM-S948, m3q, SM8850), which have OneiOS host rows
-     * (galaxy-s25-ultra, galaxy-s25-plus, galaxy-s25, galaxy-s26-ultra) and make iOS 27. A phone no profile matches
+     * (galaxy-s25-ultra, galaxy-s25-plus, galaxy-s25, galaxy-s26-ultra) and make iOS 27. The Galaxy A57
+     * (SM-A576, a57x, s5e8865) makes iOS 16.5 with OneiOS's galaxy-a57 host row. A phone no profile matches
      * (an SM-S941, an SCG36) is not offered. Only the S24 Ultra path has run through this app here; every other phone
      * is untested on hardware through it and warned by [gate].
      */
@@ -76,6 +77,7 @@ object OneiosSystem {
         Profiles.ID_S_8850_JP,
         Profiles.ID_S_9965,
         Profiles.ID_A56,
+        Profiles.ID_A57,
     )
 
     /**
@@ -102,9 +104,7 @@ object OneiosSystem {
         "here. A return that fails restarts the phone into One UI."
 
     /**
-     * What is known of a phone the warning names, by profile id: facts another fork measured on it (OneiOS
-     * docs/s26.md). Still a WARN, never a refusal (the owner's 2026-11-16 rule; YMGPwcca/OneOS refuses the S26 Ultra,
-     * this fork does not: docs/oneios.md, "Scope").
+     * What is known of a phone the warning names, by profile id (docs/oneios.md, "Scope").
      */
     val NOT_THIS_PHONE_NOTES: Map<String, String> = mapOf(
         Profiles.ID_S_ULTRA_8850 to "On the Galaxy S26 Ultra iOS ran only in another fork's root-only test, never through " +
@@ -126,6 +126,9 @@ object OneiosSystem {
         Profiles.ID_A56 to "On the Galaxy A56 this app makes and starts iOS 16.5 (20F66), not iOS 27. iOS 16.5 reached " +
             "the lock screen there only in another fork (Musicalista/OneiOS-A56), and touch did not work there; this " +
             "app's A56 path has not run on an A56 yet. A return that fails restarts the phone into One UI.",
+        Profiles.ID_A57 to "On the Galaxy A57, Make iOS image uses iOS 16.5 (20F66). Use a OneiOS runtime with the " +
+            "galaxy-a57 host row. iOS startup, Xclipse graphics and the in-place return to One UI still need a device " +
+            "test. A return that fails restarts the phone into One UI.",
     )
 
     /** What the experimental tick says. */

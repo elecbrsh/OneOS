@@ -5,3 +5,7 @@ switcher/patches/fold8-coloros/systemui.patch whitespace=-blank-at-eol
 # must not turn them into CRLF files (mksh treats the carriage return as part
 # of shell keywords and the guest takeover dies before zygote starts).
 *.sh text eol=lf
+
+# kb.json pins the exact bytes bundled in the APK for each prelink input.
+app-android/app/src/full/assets/kb*/**/*.json text eol=lf
+app-android/app/src/full/assets/kb*/**/*.toml text eol=lf

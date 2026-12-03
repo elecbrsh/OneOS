@@ -49,10 +49,10 @@ class OneiosTest {
     // --- Where it is offered ---------------------------------------------------
 
     @Test
-    fun theS24UltraTheS25sTheS26sAndTheA56AreOfferedOnlyTheS24UltraIsTested() {
+    fun supportedProfilesAreOfferedAndOnlyTheS24UltraIsTested() {
         val offered = setOf(
             Profiles.ID_S_ULTRA_8650, Profiles.ID_S_ULTRA_8750, Profiles.ID_S_PLUS_8750, Profiles.ID_S_8750, Profiles.ID_S_ULTRA_8850,
-            Profiles.ID_S_8850, Profiles.ID_S_8850_JP, Profiles.ID_S_9965, Profiles.ID_A56,
+            Profiles.ID_S_8850, Profiles.ID_S_8850_JP, Profiles.ID_S_9965, Profiles.ID_A56, Profiles.ID_A57,
         )
         for (p in Profiles.BUILT_IN) {
             assertEquals(p.id, p.id in offered, OneiosSystem.offeredOn(p))
@@ -89,7 +89,32 @@ class OneiosTest {
         assertFalse(OneiosSystem.offeredOn("SM-S936B", "pa2q", "SM8850"))
         assertFalse(OneiosSystem.offeredOn("SM-S921B", "e1q", "SM8650"))
         assertFalse(OneiosSystem.offeredOn("SM-F976B", "q8q", "SM8850"))
-        assertFalse(OneiosSystem.offeredOn("SM-A576B", "a57x", "s5e8865"))
+        assertFalse(OneiosSystem.offeredOn("SM-A576B", "a56x", "s5e8865"))
+        assertFalse(OneiosSystem.offeredOn("SM-A576B", "a57x", "s5e8855"))
+    }
+
+    @Test
+    fun theGalaxyA57OffersHostedIos165WithAnUntestedPhoneWarning() {
+        val profile = Profiles.resolve("SM-A576B", "a57x", "s5e8865").profile
+        assertEquals(Profiles.A57, profile)
+        assertTrue(OneiosSystem.offeredOn(profile))
+        assertFalse(OneiosSystem.testedOn(profile))
+        assertFalse(OneiosSystem.takeoverOfferedOn(profile))
+        val image = OneiosImageChoice.of(profile)
+        assertEquals(OneiosImageChoice.IOS_16_5_A56, image)
+        assertEquals(listOf(image), OneiosImageChoice.choicesOf(profile))
+        assertEquals(image, OneiosImageChoice.of(profile, "24A446"))
+        assertEquals("20F66", image.build)
+        assertEquals("24A446", image.kernelBuild)
+        assertTrue(image.needsKernelcache)
+
+        val warning = OneiosSystem.gate(profile, ticked = true)
+        assertEquals(Level.WARN, warning.level)
+        assertEquals(OneiosSystem.R_NOT_THIS_PHONE, warning.reason)
+        assertTrue(warning.detail, warning.detail.contains("iOS 16.5 (20F66)"))
+        assertTrue(warning.detail, warning.detail.contains("galaxy-a57 host row"))
+        assertTrue(warning.detail, warning.detail.contains("return to One UI still need a device test"))
+        assertEquals(Level.OK, OneiosSystem.gate(profile, ticked = true, notThisPhoneTicked = true).level)
     }
 
     /**
@@ -231,16 +256,15 @@ class OneiosTest {
     }
 
     /**
-     * Which image a phone makes (docs/oneios.md, "Galaxy A56"): the A56 iOS 16.5 (20F66) from the runtime's
-     * ios-16.5-a56.toml, with its download and room; every other phone, and an unknown one, exactly today's iOS 27
-     * values. Only the A56's needs Apple's 24A446 kernelcache first.
+     * The A56 and A57 share the iOS 16.5 download, storage estimate and 24A446 kernelcache requirement.
      */
     @Test
-    fun theA56MakesIos165AndEveryOtherPhoneIos27() {
+    fun theA56AndA57MakeIos165AndOtherProfilesMakeIos27() {
         val a56 = OneiosImageChoice.of(Profiles.resolve("SM-A566B", "a56x", "s5e8855").profile)
         assertEquals(OneiosImageChoice("runtime/lib/profiles/ios-16.5-a56.toml", "16.5", "20F66", 5_825_842_914L, 24L shl 30), a56)
         assertTrue(a56.needsKernelcache)
-        for (p in Profiles.BUILT_IN.filter { it.id != Profiles.ID_A56 } + listOf(null)) {
+        assertEquals(a56, OneiosImageChoice.of(Profiles.A57))
+        for (p in Profiles.BUILT_IN.filter { it.id !in listOf(Profiles.ID_A56, Profiles.ID_A57) } + listOf(null)) {
             val c = OneiosImageChoice.of(p)
             assertEquals(p?.id, OneiosImageChoice.IOS_27, c)
             assertFalse(p?.id, c.needsKernelcache)
@@ -787,14 +811,14 @@ class OneiosTest {
     }
 
     /**
-     * Make iOS image offers both iOS 27 builds on every phone but the A56 (OneOS, 2026-11-25): iOS 27.0.1 (24A446),
+     * Make iOS image offers both iOS 27 builds on the iOS 27 profiles: iOS 27.0.1 (24A446),
      * tested, first and the default; iOS 27.2.1 (24B156), not booted yet, second; each with the download and room its
      * profile gives (profiles/ios-27.2.1-iPhone18,2.toml: 13 members, 11,718,249,424 bytes = 10.91 GiB, need_gib 32;
-     * 24A446's 10.59 GiB and need_gib 30). The A56 makes only iOS 16.5. The pick is what make-image builds.
+     * 24A446's 10.59 GiB and need_gib 30). The A56 and A57 make iOS 16.5. The pick is what make-image builds.
      */
     @Test
     fun everyIos27PhoneOffersBothBuildsTheTestedOneFirst() {
-        for (p in Profiles.BUILT_IN.filter { it.id != Profiles.ID_A56 } + listOf(null)) {
+        for (p in Profiles.BUILT_IN.filter { it.id !in listOf(Profiles.ID_A56, Profiles.ID_A57) } + listOf(null)) {
             assertEquals(p?.id, listOf(OneiosImageChoice.IOS_27, OneiosImageChoice.IOS_27_2), OneiosImageChoice.choicesOf(p))
             assertEquals(p?.id, OneiosImageChoice.IOS_27, OneiosImageChoice.of(p))
             assertEquals(p?.id, OneiosImageChoice.IOS_27_2, OneiosImageChoice.of(p, "24B156"))
