@@ -80,6 +80,18 @@ object OneiosUpdates {
 
     const val KERNEL_NEXT = "next"
 
+    private val RELEASE_VERSION = Regex("[0-9]+\\.[0-9]+\\.[0-9]+")
+
+    /** Local builds use a version such as 0.1.55-a57 or 0.1.55-dev in the runtime manifest. */
+    fun isCustomRuntime(version: String): Boolean = !RELEASE_VERSION.matches(version)
+
+    /** The newer upstream runtime to offer and stage automatically, if the installed runtime follows that feed. */
+    fun runtimeUpdate(staged: String?, latest: String?): String? =
+        latest?.takeIf {
+            staged != null && !isCustomRuntime(staged) && !isCustomRuntime(it) &&
+                it != staged && OneiosManifests.versionAtLeast(it, staged)
+        }
+
     /**
      * [stagedRuntime]: the staged runtime's version (null: none staged, so no runtime update: the first one is the
      * user's choice); [latestRuntime]: the newest release's; [kernelDue]: the runtime's kernel build id when the image's
@@ -87,9 +99,7 @@ object OneiosUpdates {
      * release's OneOS APK.
      */
     fun of(stagedRuntime: String?, latestRuntime: String?, kernelDue: String?, appCode: Int, app: OneiosAppRelease?): Available {
-        val runtime = latestRuntime?.takeIf {
-            stagedRuntime != null && it != stagedRuntime && OneiosManifests.versionAtLeast(it, stagedRuntime)
-        }
+        val runtime = runtimeUpdate(stagedRuntime, latestRuntime)
         // A newer runtime may bring another kernel: Update the kernel runs after it when its kernel.kc differs.
         val kernel = if (runtime != null) KERNEL_NEXT else kernelDue
         return Available(runtime, kernel, app?.takeIf { it.versionCode > appCode }?.versionName)

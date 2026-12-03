@@ -58,8 +58,9 @@ script is unchanged. Then `:core:root:testDebugUnitTest --rerun`: 320 tests, 0 f
 1 skipped; core:safety 6, 1 skipped). Not run on the phone.
 
 **Make iOS image with no PC** (2026-11-21): a phone with only this APK makes the whole iOS image set itself. The
-flow stages the latest OneiOS runtime first when the staged one carries no kernel or its `oneios-tool` has no
-`make-image`, puts the pairing files into `kb/` (root's `kbinput` ×9, as Update the kernel), then sends the tool's
+flow uses the staged runtime. If an official runtime lacks a suitable kernel or its `oneios-tool` lacks
+`make-image`, the app tries the latest release. For a custom runtime it asks for a compatible custom build.
+The flow puts the pairing files into `kb/` (root's `kbinput` ×9, as Update the kernel), then sends the tool's
 one `make-image` (fetch from Apple, decrypt, the volumes, the root tweaks, the seed, the prelink, verify, the lists)
 and root's `finish image` with its result. The `fetch` before it and the `tweaks` after it are gone. Set up iOS
 27's image step is Make iOS image now, with the download, the room and this phone's free room said first, and
@@ -96,7 +97,8 @@ or opened on a device yet.
    against `akshaynexus/OneiOS` latest release at app start and screen resume answers both the runtime version and the
    OneiOS-signed `OneOS-oneios-<version>-debug.apk` (with `.sha256` verification); kernel staleness comes from the
    phone's own status. The main screen and iOS 27's page show one "Update available" card/banner listing runtime,
-   kernel, and app updates with one-tap install.
+   kernel, and app updates with one-tap install. The runtime offer applies to plain numbered releases, such as
+   `0.1.55`. A custom version such as `0.1.55-a57` stays staged. The kernel and app can still be updated.
 2. **Real progress during Update the kernel** (`OneiosKbInput`, `OneiosKernelUpdate`, `OneiosToolJob`, `OneiosSteps`,
    `OneiosToolActivity`, `OneiosActivity`): shows live pairing progress (`Pairing file k of N`), download bytes,
    `oneios-tool serve prelink` step names and latest output line, and a live 1-second elapsed timer (`42 s`, `1 min 15 s`).
@@ -454,14 +456,14 @@ Show log on Update the kernel, and a tap puts the same build in again, with no s
 **Updates by themselves** (`OneiosAuto`, the decision `OneiosSteps.auto`; the owner, 2026-11-25: "auto update the
 kernel and runtime when an update is there, so users don't get confused"). While iOS 27's page is in front and nothing
 of the app runs, the page starts, in this order: the activation of a built kernel; the newest release's runtime when it
-is newer than the staged one (Get the runtime's own download, with its bytes on the step); Update the kernel when the
+is newer than the staged official version (Get the runtime's own download, with its bytes on the step); Update the kernel when the
 image's `kernel.kc` is not the staged runtime's kernel build (or was staged before kernel tracking); a look at the
 newest release (GitHub's latest release, one small request, at most every 6 hours, again 10 minutes after a look that
 got no answer). Each is the same job a tap starts, shown on its step with its progress and Cancel, and each is started
 once per app run: a failure stays on its step with its reason, and a tap tries again. Nothing starts during an iOS
 session, before root answered, on a phone root refused, or before the user staged a first runtime (the first runtime
-and the image are the user's choices). A Make iOS image builds its kernel from the runtime it uses, so after it nothing
-is due.
+and the image are the user's choices). Use Get the runtime to import a newer custom package or explicitly choose an
+official release. Make iOS image builds its kernel from the runtime it uses, so after it nothing is due.
 
 A step that runs shows a progress bar, the phase in words and the amount: the bytes of a download or an import
 (`OneiosJob`), the tool's own numbers for Make iOS image and Update the kernel (its `progress` events: `percent`, else
@@ -869,7 +871,7 @@ sends requests and shows what comes back. The protocol is the tool's (OneiOS's `
 
 | Flow (screen, where) | Root | Requests | Shown |
 |---|---|---|---|
-| **Make iOS image** (the Make iOS image step of iOS 27's page and its primary button) | `status`, the latest runtime when the staged one has no kernel or its tool no `make-image` (`begin runtime` ... `finish runtime`, as Get the runtime), `kbinput` ×9, `begin image`, `tool work`, then `finish image <files> <format> <version> <build>` with `make-image`'s result | one `make-image` (`profile` `<stage>/runtime/lib/profiles/ios-27.0.1-iPhone18-2.toml`, `indir` `<stage>/make/inputs`, `out` `<stage>/image.new`, `sums_list`, `ids_list`, `work` `<stage>/make`, `resume`); no `fetch`, no `tweaks` | its phase in words, then the tool's 28 steps, progress and time left, the space it needs and has, a heat pause, Pause/Resume, Stop, and why it stopped in plain words with the tool's code ("Make iOS image (no PC)") |
+| **Make iOS image** (the Make iOS image step of iOS 27's page and its primary button) | `status`, the latest release when an official runtime lacks a kernel or `make-image` (`begin runtime` ... `finish runtime`, as Get the runtime), `kbinput` ×9, `begin image`, `tool work`, then `finish image <files> <format> <version> <build>` with `make-image`'s result | one `make-image` (`profile` `<stage>/runtime/lib/profiles/ios-27.0.1-iPhone18-2.toml`, `indir` `<stage>/make/inputs`, `out` `<stage>/image.new`, `sums_list`, `ids_list`, `work` `<stage>/make`, `resume`); no `fetch`, no `tweaks` | its phase in words, then the tool's 28 steps, progress and time left, the space it needs and has, a heat pause, Pause/Resume, Stop, and why it stopped in plain words with the tool's code ("Make iOS image (no PC)") |
 | **Update the kernel** (the Update the kernel step of iOS 27's page, by itself when due; root's `finish kernel` is its last part) | `status`, `kbinput` ×9, `tool work`, `kbcache <bytes> <sha256>` after the decode, `kbclean` after a stop that cannot go on; then `finish kernel <kc-sha256> <build-id>` when the user taps Activate | `fetch` (`profile` the runtime's `lib/profiles/ios-27.0.1-iPhone18-2.toml`, `indir` `<stage>/make-kernel/inputs`, `only` `["kernelcache"]`, `resume`) and `im4p` (`in` `.../inputs/kernelcache.release.v54`, `out` `<stage>/make-kernel/kernelcache.macho`), both only when `kb/` has no pinned kernelcache; `prelink` | on the iOS page its step with the phase, a bar from the tool's `progress` and Cancel, or why it stopped in plain words with Show log; on its screen the tool's steps with their state icons, progress, space, Pause/Resume (overflow) and words |
 | **Check every file** (Tools) | `tool read` | `sums` of `runtime/` and of `image/` against the lists root wrote at staging, `strict` | each file hashed again, all of them, on all cores; a difference is the tool's `refused` `mismatch` |
 | **CPU, clocks and threads** (Hardware checks, "With oneios-tool") | `tool read` | `cpu` | the tool's report lines and its `cpu` rows |
@@ -964,17 +966,17 @@ a release: the phone downloads Apple's IPSW members from Apple and builds the se
 
 1. root's `status`: no open session (else refused, "An iOS session is still open"), and a staged runtime that is no
    placeholder and carries a kernel (`status`'s `kernel runtime <build-id>`, recorded from `runtime.json`'s `kernel`
-   at `finish runtime`: OneiOS v0.1.12 or newer). Without one, **the latest OneiOS release's runtime is downloaded
-   and staged first**, as Get the runtime does (`OneiosJob.stageLatestForMakeImage`: the release JSON from GitHub;
-   when its version is the staged one nothing is downloaded and the flow stops, "The runtime has no kernel yet"),
-   then `status` again;
+   at `finish runtime`: OneiOS v0.1.12 or newer). If there is no runtime or an official runtime lacks the required
+   kernel, the app tries the latest OneiOS release (`OneiosJob.stageLatestForMakeImage`) and reads `status` again.
+   If the latest version is already staged, the flow stops without a download. If a custom runtime lacks the
+   required kernel, the app asks for a compatible custom runtime;
 2. the pairing files into `kb/`: root's `kbinput <name> <bytes> <sha256>` ×9, each checked against the APK's
    `kb/kb.json` first (`OneiosKbInput`, the code Update the kernel uses too). Without them `make-image` refuses
    `not-found` ("the kernel's inputs are missing");
 3. root's `begin image` (an empty `image.new`, empty `image.new.sha256` and `image.new.ids`);
 4. root's `tool work`. When the tool's `hello` names no `make-image` (the v0.1.12 runtime's tool, which is older than
-   `make-image`), the app closes it, stages the latest runtime once (unless that is the staged version: then it
-   stops, "This runtime can't make the image yet") and opens the tool again;
+   `make-image`), the app closes it. For an official runtime it tries the latest release once and reopens the
+   tool after staging. If the staged runtime is custom, the app asks for a compatible custom runtime;
    4b. **only on the Galaxy A56** (`OneiosImageChoice.needsKernelcache`: its iOS 16.5 profile has no kernelcache
    member): Apple's 24A446 kernelcache into `kb/`, by Update the kernel's own step 2
    (`OneiosKernelUpdate.kernelcache`): nothing when root's `kb` line is the pin of `kb.json` already; else the tool's

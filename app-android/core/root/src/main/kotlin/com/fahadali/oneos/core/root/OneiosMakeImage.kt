@@ -5,23 +5,23 @@ import com.fahadali.oneos.core.model.OneiosKb
 import com.fahadali.oneos.core.model.OneiosMakeImageSteps
 import com.fahadali.oneos.core.model.OneiosTool
 import com.fahadali.oneos.core.model.OneiosToolFlow
+import com.fahadali.oneos.core.model.OneiosUpdates
 
 /**
  * **Make iOS image**, with no PC (docs/oneios.md, "Make iOS image"): a phone with only this app gets the whole iOS
  * image set from Apple's own files, built on the phone by the staged runtime's `oneios-tool`. In this order, each
  * step only after the one before it ended well:
  *
- * 1. root's `status`: no open session, and a staged runtime that carries a kernel (`runtime.json`'s `kernel`,
- *    OneiOS v0.1.12 or newer: the set's `kernel.kc` is prelinked from it). Without one, the latest OneiOS release's
- *    runtime is downloaded and staged first ([Io.latestRuntime], as Get the runtime does), and `status` asked again.
- *    For iOS 27.2.1 (24B156) the runtime must also carry its 24B156 kernel (`runtime.json`'s `kernels[]`,
- *    [Io.kernelPath]); a runtime without it gets the newest one too, and the flow refuses [CODE_NO_BUILD_KERNEL]
- *    ("get the latest OneiOS runtime") when that has none either;
+ * 1. Check root's `status` for an open session and a staged runtime with the kernel used to prelink the image.
+ *    For iOS 27.2.1 (24B156) look up its kernel in `runtime.json`'s `kernels[]` ([Io.kernelPath]).
+ *    If a custom runtime lacks the required kernel, ask the user to stage a compatible custom build. If an
+ *    official runtime lacks it or there is no runtime, try the latest OneiOS release ([Io.latestRuntime]) and
+ *    check `status` again.
  * 2. the pairing files into `kb/`, or `kb-24B156/` for iOS 27.2.1 ([OneiosKbInput]: root's `kbinput`, one a file, as
  *    Update the kernel does);
  * 3. root's `begin image` (an empty `image.new` and its two empty lists);
- * 4. the tool ([Io.openTool]); when its `hello` names no `make-image` (a runtime older than the tool's
- *    `make-image`), the latest runtime once more when that is another version, else a refusal in plain words;
+ * 4. Open the tool ([Io.openTool]). If its `hello` lacks `make-image`, retry with the latest release once when
+ *    the staged runtime is official and the latest has a different version.
  * 4b. only for a profile without a kernelcache member ([OneiosImageChoice.needsKernelcache]: the Galaxy A56's
  *    iOS 16.5): Apple's 24A446 kernelcache into `kb/`, exactly as Update the kernel's step 2 gets it
  *    ([OneiosKernelUpdate.kernelcache]: nothing when root's `kb` line is the pin already, else `fetch`, `im4p`, the
@@ -122,13 +122,15 @@ class OneiosMakeImage(
     }
 
     fun run(io: Io): Outcome {
-        // 1. No session, and a runtime with a kernel, for iOS 27.2.1 one with its 24B156 kernel (else the newest one first).
+        // 1. Check for an open session and the staged runtime's kernel for the selected image.
         io.phase(Phase.STATUS)
         var st = io.status().getOrElse { return refused(STEP_STATUS, null, it.message ?: "root did not answer") }
         if (st.sessionOpen) return refused(STEP_STATUS, "session", "an iOS session is running: return to One UI first")
+        val customVersion = st.runtime?.takeUnless { it.placeholder }?.version?.takeIf(OneiosUpdates::isCustomRuntime)
         var newRuntime = false
         if (missing(io, st) != null) {
             if (io.stopped) return cancelled(STEP_RUNTIME)
+            if (customVersion != null) return customRuntimeMissing(customVersion, "the ${image.kernelBuild} kernel needed for ${image.title}")
             io.phase(Phase.RUNTIME)
             when (val r = io.latestRuntime(st.runtime?.version)) {
                 is Runtime.Failed -> return Outcome.Stopped(STEP_RUNTIME, if (io.stopped) OneiosToolFlow.End.CANCELLED else OneiosToolFlow.End.FAILED, null, r.why)
@@ -156,7 +158,7 @@ class OneiosMakeImage(
         io.phase(Phase.BEGIN)
         io.root(OneiosRoot.Verb.BEGIN, listOf("image"))?.let { return refused(STEP_BEGIN, null, it) }
 
-        // 4. The tool; one that has no make-image yet: the newest runtime once, when it is another version.
+        // 4. Check whether the tool can make images and try a newer official runtime if needed.
         if (io.stopped) return cancelled(STEP_TOOL)
         io.phase(Phase.TOOL)
         var cmds = io.openTool().getOrElse { return refused(STEP_TOOL, null, it.message ?: "oneios-tool did not start") }
@@ -165,6 +167,7 @@ class OneiosMakeImage(
             val version = st.runtime?.version
             if (newRuntime) return tooOld(version)
             if (io.stopped) return cancelled(STEP_RUNTIME)
+            if (customVersion != null) return customRuntimeMissing(customVersion, "a oneios-tool with make-image")
             io.phase(Phase.RUNTIME)
             when (val r = io.latestRuntime(version)) {
                 is Runtime.Failed -> return Outcome.Stopped(STEP_RUNTIME, if (io.stopped) OneiosToolFlow.End.CANCELLED else OneiosToolFlow.End.FAILED, null, r.why)
@@ -231,6 +234,11 @@ class OneiosMakeImage(
     private fun refused(step: String, code: String?, text: String) = Outcome.Stopped(step, OneiosToolFlow.End.REFUSED, code, text)
 
     private fun cancelled(step: String) = Outcome.Stopped(step, OneiosToolFlow.End.CANCELLED, null, "stopped")
+
+    private fun customRuntimeMissing(version: String, requirement: String) = refused(
+        STEP_RUNTIME, OneiosMakeImageSteps.CUSTOM_RUNTIME_INCOMPATIBLE,
+        "The staged custom runtime ($version) needs $requirement.",
+    )
 
     private fun noKernel(version: String?) = refused(
         STEP_RUNTIME, CODE_NO_KERNEL,

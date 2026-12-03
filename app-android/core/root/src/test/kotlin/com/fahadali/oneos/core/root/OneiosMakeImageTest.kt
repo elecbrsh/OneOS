@@ -4,6 +4,7 @@ import com.fahadali.oneos.core.model.Hashes
 import com.fahadali.oneos.core.model.OneiosImageChoice
 import com.fahadali.oneos.core.model.OneiosKb
 import com.fahadali.oneos.core.model.OneiosKbFiles
+import com.fahadali.oneos.core.model.OneiosMakeImageSteps
 import com.fahadali.oneos.core.model.OneiosPlain
 import com.fahadali.oneos.core.model.OneiosTool
 import com.fahadali.oneos.core.model.OneiosToolFlow
@@ -34,6 +35,7 @@ class OneiosMakeImageTest {
         staged = true, runtime = OneiosStatus.Runtime("0.1.12", "1", "bin/xnuhost", "1"), runtimeKernel = OneiosStatus.Kernel("xnu-12377-v54-326e2144aaaa", "12377"),
     )
     private val newer = withKernel.copy(runtime = withKernel.runtime!!.copy(version = "0.1.13"))
+    private val custom = withKernel.copy(runtime = withKernel.runtime!!.copy(version = "0.1.55-a57"))
     private val withMake = listOf("ping", "fetch", "prelink", OneiosTool.Cmd.MAKE_IMAGE, "pause", "resume")
     private val withoutMake = withMake - OneiosTool.Cmd.MAKE_IMAGE
 
@@ -153,6 +155,35 @@ class OneiosMakeImageTest {
         assertTrue(flow().run(io) is OneiosMakeImage.Outcome.Staged)
         assertEquals(listOf("status") + tail, io.asked)
         assertFalse(OneiosMakeImage.Phase.RUNTIME in io.phases)
+    }
+
+    @Test
+    fun aCustomRuntimeMissingARequiredKernelIsKept() {
+        val withoutKernel = Fake(listOf(custom.copy(runtimeKernel = null)))
+        val withoutRequestedKernel = Fake(listOf(custom))
+        val missingKernel = flow().run(withoutKernel) as OneiosMakeImage.Outcome.Stopped
+        val missingRequestedKernel = flow2().run(withoutRequestedKernel) as OneiosMakeImage.Outcome.Stopped
+
+        for ((io, outcome) in listOf(withoutKernel to missingKernel, withoutRequestedKernel to missingRequestedKernel)) {
+            assertEquals(listOf("status"), io.asked)
+            assertEquals(OneiosToolFlow.End.REFUSED, outcome.end)
+            assertEquals(OneiosMakeImageSteps.CUSTOM_RUNTIME_INCOMPATIBLE, outcome.code)
+            val message = OneiosPlain.makeImage(outcome.step, outcome.end, outcome.code, outcome.text)
+            assertTrue(message.line, message.line.startsWith("Install a compatible custom runtime"))
+        }
+        assertTrue(missingKernel.text.orEmpty().contains("24A446"))
+        assertTrue(missingRequestedKernel.text.orEmpty().contains("24B156"))
+    }
+
+    @Test
+    fun aCustomRuntimeWithAnOlderToolIsKept() {
+        val io = Fake(listOf(custom), tools = listOf(withoutMake))
+        val outcome = flow().run(io) as OneiosMakeImage.Outcome.Stopped
+
+        assertEquals(listOf("status") + inputs + listOf("begin image", "tool", "close"), io.asked)
+        assertEquals(OneiosToolFlow.End.REFUSED, outcome.end)
+        assertEquals(OneiosMakeImageSteps.CUSTOM_RUNTIME_INCOMPATIBLE, outcome.code)
+        assertTrue(outcome.text.orEmpty().contains("oneios-tool with make-image"))
     }
 
     @Test
@@ -331,6 +362,19 @@ class OneiosMakeImageTest {
         val other = Fake(listOf(withKernel.copy(kb = OneiosStatus.Kb("5".repeat(64), 12))), tools = listOf(withMake), makeImage = made16, fetch = fetched, im4p = decoded())
         assertTrue(flow16().run(other) is OneiosMakeImage.Outcome.Staged)
         assertTrue(other.asked.toString(), "fetch" in other.asked)
+    }
+
+    @Test
+    fun theA57MakesIos165WithAStagedCustomRuntime() {
+        val a57 = OneiosImageChoice.of(Profiles.A57)
+        val withCachedKernel = custom.copy(kb = OneiosStatus.Kb(kb.kernelcacheSha256, 12))
+        val io = Fake(listOf(withCachedKernel), tools = listOf(withMake), makeImage = made16)
+
+        val outcome = OneiosMakeImage(stage, kb, assets, a57).run(io) as OneiosMakeImage.Outcome.Staged
+
+        assertEquals("20F66", outcome.build)
+        assertEquals(listOf("status") + inputs + listOf("begin image", "tool", "make-image", "finish image 21 1 16.5 20F66"), io.asked)
+        assertEquals(listOf(OneiosTool.makeImageRequest(stage, a57.profile).second), io.keys)
     }
 
     @Test

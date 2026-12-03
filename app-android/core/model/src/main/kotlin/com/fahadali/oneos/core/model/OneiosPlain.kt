@@ -449,6 +449,10 @@ object OneiosPlain {
             code == "session" || "session is running" in t -> m(
                 "An iOS session is still open", "Go back to One UI first, then tap Make iOS image again.",
             )
+            step == OneiosMakeImageSteps.RUNTIME && code == OneiosMakeImageSteps.CUSTOM_RUNTIME_INCOMPATIBLE -> m(
+                "This custom runtime can't make the image",
+                "Install a compatible custom runtime, then tap Make iOS image again.",
+            )
             step == OneiosMakeImageSteps.RUNTIME && code == OneiosMakeImageSteps.NO_KERNEL -> m(
                 "The runtime has no kernel yet",
                 "Make iOS image needs a OneiOS runtime with a kernel (0.1.12 or newer). Try again when OneiOS releases one.",
@@ -530,6 +534,7 @@ object OneiosMakeImageSteps {
     const val FINISH = "finish"
     const val NO_KERNEL = "no-kernel"
     const val NO_MAKE_IMAGE = "no-make-image"
+    const val CUSTOM_RUNTIME_INCOMPATIBLE = "custom-runtime-incompatible"
 
     /** The staged (and the newest) runtime has no `kernels[]` entry for the chosen build (iOS 27.2.1, 24B156). */
     const val NO_BUILD_KERNEL = "no-build-kernel"

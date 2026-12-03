@@ -211,6 +211,17 @@ class OneiosStepsTest {
         return OneiosSteps.auto(OneiosSteps.AutoInput(input, idle, latest, due, tried))
     }
 
+    @Test
+    fun theCustomRuntimeStaysStagedAndCanStillUpdateItsKernel() {
+        val custom = "runtime 0.1.55-a57 1 bin/xnuhost 1 0"
+        val current = status("stage present", custom, "kernel runtime $bid xnu-12377.121.6",
+            image, "kernel image $bid ${"b".repeat(64)} 1", "session none never", "ready 1")
+        val stale = status("stage present", custom, "kernel runtime $bid xnu-12377.121.6",
+            image, "kernel image $old ${"a".repeat(64)} 1", "session none never", "ready 1")
+        assertEquals(OneiosSteps.Auto.NONE, auto(current, latest = "0.1.57"))
+        assertEquals(OneiosSteps.Auto.UPDATE_KERNEL, auto(stale, latest = "0.1.57"))
+    }
+
     /** Updates by themselves (the owner, 2026-11-25): runtime and kernel, once each, never during a session or a job. */
     @Test
     fun theRuntimeAndTheKernelUpdateByThemselves() {

@@ -84,6 +84,23 @@ class OneiosUpdatesTest {
     }
 
     @Test
+    fun preservesCustomRuntimeAndStillOffersKernelAndAppUpdates() {
+        val apk = OneiosAppReleases.parse(releaseJson())!!
+        val custom = OneiosUpdates.of("0.1.55-a57", "0.1.57", null, apk.versionCode, apk)
+        assertNull(custom.line)
+
+        val customWithUpdates = OneiosUpdates.of("0.1.55-a57", "0.1.57", "xnu-new", apk.versionCode - 1, apk)
+        assertNull(customWithUpdates.runtime)
+        assertEquals("xnu-new", customWithUpdates.kernel)
+        assertEquals(apk.versionName, customWithUpdates.app)
+
+        assertNull(OneiosUpdates.runtimeUpdate("0.1.55-dev", "0.1.57"))
+        assertNull(OneiosUpdates.runtimeUpdate("0.1.55-a57", "0.1.57-a57"))
+        assertNull(OneiosUpdates.runtimeUpdate("0.1.55", "0.1.57-dev"))
+        assertEquals("0.1.57", OneiosUpdates.runtimeUpdate("0.1.55", "0.1.57"))
+    }
+
+    @Test
     fun bugReportFormatsVersionsAndSessionSummaryWithoutPersonalData() {
         val v = OneiosBugReport.Versions(
             appName = "0.5.121",

@@ -5,6 +5,7 @@ import com.fahadali.oneos.core.model.OneiosMessage
 import com.fahadali.oneos.core.model.OneiosPlain
 import com.fahadali.oneos.core.model.OneiosTool
 import com.fahadali.oneos.core.model.OneiosToolFlow
+import com.fahadali.oneos.core.model.OneiosUpdates
 
 /**
  * The one checklist of iOS 27's page (docs/oneios.md, "UI (2026-11-25)"): Get the runtime, Make iOS image, Update the
@@ -226,8 +227,7 @@ object OneiosSteps {
         val imageKernel = st.imageKernel?.buildId?.takeIf { it.isNotBlank() && it != "unknown" }
         return when {
             i.tool.builtKc != null && st.image != null && fresh(Auto.ACTIVATE) -> Auto.ACTIVATE
-            a.latest != null && a.latest != runtime.version &&
-                com.fahadali.oneos.core.model.OneiosManifests.versionAtLeast(a.latest, runtime.version) && fresh(Auto.UPDATE_RUNTIME) -> Auto.UPDATE_RUNTIME
+            OneiosUpdates.runtimeUpdate(runtime.version, a.latest) != null && fresh(Auto.UPDATE_RUNTIME) -> Auto.UPDATE_RUNTIME
             st.image != null && i.flow.image != OneiosFlow.Check.FAILED && st.runtimeKernel != null && i.expectedKernel != null &&
                 imageKernel != i.expectedKernel && i.tool.builtKc == null && fresh(Auto.UPDATE_KERNEL) -> Auto.UPDATE_KERNEL
             a.checkDue -> Auto.CHECK_RUNTIME
