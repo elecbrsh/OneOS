@@ -1892,9 +1892,32 @@ end_for_return() { # <step>: the switch ends; the return (already under way, or 
 }
 return_asked && end_for_return "One UI's framework was stopped"
 
+# The A57's old compositor can stay in its panel power transition after system_server exits.
+# Stop its client first, then bring both services back before starting the boot screen.
+a57_restart_display() {
+    local composer
+    composer=$(composer_svc_find)
+    [ -n "$composer" ] || return 1
+    setprop ctl.stop surfaceflinger &&
+        "$X" --prop-wait 2 init.svc.surfaceflinger=stopped >/dev/null &&
+        setprop ctl.stop "$composer" &&
+        "$X" --prop-wait 2 "init.svc.$composer=stopped" >/dev/null &&
+        setprop ctl.start "$composer" &&
+        "$X" --prop-wait 2 "init.svc.$composer=running" >/dev/null &&
+        setprop ctl.start surfaceflinger &&
+        "$X" --prop-wait 2 init.svc.surfaceflinger=running >/dev/null || return 1
+    # cmd -w waits for Binder registration. SurfaceFlinger can reject the help command.
+    timeout 3 cmd -w SurfaceFlinger help >/dev/null 2>&1 || :
+    service check SurfaceFlinger | grep -q ': found$' || return 1
+    echo "Galaxy A57 display handoff: restarted $composer and surfaceflinger $(pidof surfaceflinger)"
+}
+
 echo "=== [3/5] $(date +%T) Stopping the One UI framework ==="
-# The boot screen first, so that it is up when One UI's windows go.
-bootui_begin
+restart_display=0
+[ "$A57" = 1 ] && [ "$SMODE" = hosted ] && restart_display=1
+# Normally the boot screen can cover the last One UI windows. The A57's new
+# compositor needs its own boot screen, so start that one after the restart.
+[ "$restart_display" = 1 ] || bootui_begin
 # The watchdog device(s) One UI's system_server keeps open, before it stops
 # (oneos_switch.sh [4b/6]: recorded for the feeder). One `ls -l` of the fd
 # folder, not one readlink process per fd: system_server holds about 1500 fds,
@@ -1941,7 +1964,22 @@ n=0
 while [ $n -lt 50 ] && pidof system_server >/dev/null 2>&1; do sleep 0.2; n=$((n + 1)); done
 kill -9 $(pidof system_server) 2>/dev/null
 kill -9 $(pidof zygote64) $(pidof zygote) 2>/dev/null
+if [ "$restart_display" = 1 ]; then
+    if return_asked; then
+        rmdir "$CTL/stop.lock" 2>/dev/null
+        end_for_return "the Galaxy A57 display handoff"
+    fi
+    if ! a57_restart_display; then
+        ask_return "Galaxy A57 display handoff did not bring the display services back"
+        rmdir "$CTL/stop.lock" 2>/dev/null
+        end_for_return "xnuhost was started"
+    fi
+fi
 rmdir "$CTL/stop.lock" 2>/dev/null
+if [ "$restart_display" = 1 ]; then
+    return_asked && end_for_return "the Galaxy A57 boot screen"
+    bootui_begin
+fi
 # system_server is gone, so nothing of One UI writes the clock caps any more.
 clocks_tops
 # The Android takeover's CPU cap: from the hardware's top just written, lower only when the cell is hot (50 C up).
@@ -1977,7 +2015,7 @@ for wd in /dev/watchdog /dev/softdog $(cat "$CTL/softdog_nodes"); do
 done
 "$BB" setsid /system/bin/sh "$SELF" --feed </dev/null >/dev/null 2>&1 &
 echo $! > "$CTL/feeder.pid"
-echo "One UI's zygote: $(getprop init.svc.zygote); system_server: $(pidof system_server 2>/dev/null || echo gone); surfaceflinger $(pidof surfaceflinger) kept"
+echo "One UI's zygote: $(getprop init.svc.zygote); system_server: $(pidof system_server 2>/dev/null || echo gone); surfaceflinger $(pidof surfaceflinger)"
 
 # From here a return finds the mark and restores One UI in place.
 return_asked && end_for_return "xnuhost was started"

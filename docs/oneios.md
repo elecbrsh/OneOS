@@ -195,8 +195,11 @@ image is staged. Import a runtime with the `galaxy-a57` host row using **Use a r
 The SM-A576B probe reported a 1080×2340 panel with a 120 Hz mode, `sec_touchscreen`, and Xclipse 550 on `sgpu`.
 [OneiOS A57 port record](https://github.com/elecbrsh/OneiOS/blob/feat/galaxy-a57/docs/a57.md)
 
-The switch discovers both volume keys through `getevent`. The first A57 session reached SpringBoard and the
-volume-key chord restored One UI in place. A stable home screen and Xclipse rendering still need a device test.
+The switch discovers both volume keys through `getevent`. The volume-key chord has restored One UI in place
+after a hosted iOS 16.5 session. A Perfetto trace on the SM-A576B with Android 17 showed five-second
+SurfaceFlinger post-composition stalls beginning during the display power transition after the framework stopped.
+For the A57 hosted path, the switch now starts the composer and SurfaceFlinger fresh before creating the guest's
+boot screen. If they cannot come back, the switch requests the normal return to One UI.
 
 ### The Galaxy A56 (iOS 16.5, untested)
 
